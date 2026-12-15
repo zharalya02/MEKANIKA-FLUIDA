@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Mekanika Fluida — Analisis Pengosongan Tangki Dispenser Galon Air
 
 Proyek ini memodelkan dan mensimulasikan **dinamika aliran fluida dan pengosongan tangki** pada dispenser galon air menggunakan persamaan Bernoulli, Hukum Torricelli, dan persamaan kontinuitas untuk mengamati profil ketinggian air $h(t)$ serta debit keluaran $Q(t)$.
@@ -60,3 +61,6 @@ pdflatex laporan.tex
   - `6.0 mm`: $Q(0\text{ s}) = 2{,}756\text{ L/min}$, $h(60\text{ s}) = 30{,}35\text{ cm}$
   - `8.0 mm`: $Q(0\text{ s}) = 4{,}900\text{ L/min}$, $h(60\text{ s}) = 26{,}97\text{ cm}$
   - `10.0 mm`: $Q(0\text{ s}) = 7{,}656\text{ L/min}$, $h(60\text{ s}) = 22{,}91\text{ cm}$
+=======
+
+>>>>>>> a98c5a16680d7d0f6740fc6f52f9e49c3b013d32
