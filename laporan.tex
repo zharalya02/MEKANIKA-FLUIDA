@@ -1,0 +1,308 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{float}
+\usepackage{parskip}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\geometry{margin=2.5cm}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Analisis Aliran Fluida dan Dinamika Pengosongan Tangki pada Dispenser Galon Air Menggunakan Simulasi Python, Validasi MATLAB, dan Visualisasi Gnuplot}}\\[0.8em]
+    {\normalsize \textbf{Bagas Alif Pramudya Ramadhan$^{2042261063}$ , Zhara Alya Gerbang Zhabrina$^{2042261029}$ dan Ahmad Radhy, S.SI., M.SI.}}\\[0.4em]
+    {\small Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember (ITS), Surabaya}\\
+\end{center}
+
+\vspace{0.5em}
+\noindent\textbf{Abstrak:} Dinamika pengosongan tangki fluida pada dispenser galon air dipengaruhi oleh tekanan hidrostatis kolom fluida, geometri bukaan nozel kran, serta kerugian aliran lokal yang direpresentasikan oleh koefisien debit ($C_d$). Penelitian ini memodelkan hubungan penurunan ketinggian muka air $h(t)$ dan debit aliran $Q(t)$ menggunakan persamaan Bernoulli, Hukum Torricelli, dan persamaan kontinuitas. Simulasi numerik dilakukan dengan metode Runge-Kutta Orde 4 (RK4) pada Python untuk variasi diameter nozel ($d \in \{6; 8; 10\}\text{ mm}$) dan koefisien debit ($C_d \in \{0{,}55; 0{,}62; 0{,}75\}$), kemudian divalidasi secara silang terhadap solusi analitik eksak dan solver adaptif \texttt{ode45} MATLAB sebelum divisualisasikan dengan Gnuplot. Hasil verifikasi menunjukkan error relatif maksimum RK4 terhadap solusi analitik Torricelli sebesar $7{,}599 \times 10^{-14}\%$ dengan selisih kekekalan volume sebesar $5{,}656 \times 10^{-14}\%$. Peningkatan diameter nozel dari $6\text{ mm}$ ke $10\text{ mm}$ meningkatkan debit awal hingga $2{,}78$ kali lipat (dari $2{,}756$ menjadi $7{,}656\text{ L/menit}$) dan mempercepat penurunan muka air sebesar $24{,}5\%$ dalam $60\text{ s}$.
+
+\vspace{0.4em}
+\noindent\textbf{Kata Kunci:} Mekanika fluida; Hukum Torricelli; persamaan kontinuitas; koefisien debit; Runge-Kutta orde 4; Python; MATLAB; Gnuplot.
+\vspace{0.8em}
+
+\section{Pendahuluan}
+\subsection{Latar Belakang}
+Dispenser air minum merupakan salah satu perangkat sehari-hari yang bekerja berdasarkan prinsip mekanika fluida, khususnya konversi energi potensial gravitasi (tekanan hidrostatis) menjadi energi kinetik aliran melalui bukaan kran pada dasar tangki penampung (\textit{reservoir})~\cite{munson}. Dalam pengoperasiannya, laju keluarnya air dari kran dispenser tidak bersifat konstan, melainkan berkurang secara bertahap seiring menurunnya tinggi permukaan fluida $h(t)$ di atas sumbu nozel.
+
+Selain dipengaruhi oleh ketinggian kolom air, performa pengaliran dispenser sangat ditentukan oleh diameter bukaan nozel ($d_{\text{nozel}}$) serta kerugian energi lokal akibat penyempitan penampang aliran (\textit{vena contracta}) dan gesekan katup kran yang dirangkum dalam koefisien debit ($C_d$)~\cite{white,jurnal_orifice}. Apabila diameter nozel terlalu kecil, waktu pengisian wadah menjadi lama; sebaliknya, jika terlalu besar tanpa pengendalian geometri, debit awal yang terlalu tinggi dapat menimbulkan cipratan. Oleh karena itu, diperlukan pemodelan matematis dan simulasi numerik yang tervalidasi untuk memprediksi profil penurunan ketinggian air $h(t)$ dan debit aliran $Q(t)$ secara akurat~\cite{cengel}.
+
+\subsection{Identifikasi Masalah}
+Permasalahan utama yang diidentifikasi dalam studi kasus ini meliputi:
+\begin{enumerate}
+    \item Laju aliran keluar kran bergantung secara nonlinier terhadap ketinggian permukaan air ($Q \propto \sqrt{h}$), sehingga persamaan pengosongan tangki membentuk persamaan diferensial nonlinier.
+    \item Perubahan diameter nozel berdampak kuadratik terhadap luas penampang keluaran, sehingga sedikit perubahan dimensi kran mengubah laju pengosongan tangki secara drastis.
+    \item Diperlukan verifikasi kekekalan massa (kesesuaian antara pengurangan volume tangki dengan integral debit keluar), uji konvergensi langkah waktu, serta validasi silang MATLAB (\texttt{ode45}) sebelum visualisasi Gnuplot.
+\end{enumerate}
+
+\subsection{Rumusan Masalah}
+Pertanyaan penelitian yang dirumuskan secara terukur adalah:
+\begin{enumerate}
+    \item Bagaimana pengaruh variasi diameter nozel ($d_{\text{nozel}} = 6; 8; 10\text{ mm}$) terhadap profil ketinggian muka air $h(t)$ dan debit aliran $Q(t)$ selama $60\text{ s}$?
+    \item Bagaimana pengaruh variasi koefisien debit ($C_d = 0{,}55; 0{,}62; 0{,}75$) terhadap laju pengosongan tangki dispenser?
+    \item Seberapa besar tingkat akurasi solusi numerik RK4 Python saat diverifikasi terhadap solusi analitik Hukum Torricelli, hukum kekekalan volume, uji konvergensi $\Delta t$, dan validasi silang MATLAB?
+\end{enumerate}
+
+\subsection{Kajian Terdahulu dan Celah Penelitian}
+Analisis pengosongan tangki berbasis Hukum Torricelli telah dijabarkan secara luas dalam literatur mekanika fluida~\cite{munson,white,cengel}. Studi eksperimental oleh Rahman dkk.~\cite{jurnal_orifice} menunjukkan bahwa nilai koefisien debit $C_d$ pada lubang tajam (\textit{sharp-edged orifice}) umumnya berada pada rentang $0{,}60$--$0{,}65$ akibat efek kontraksi vena dan kehilangan energi lokal. Meskipun demikian, banyak kajian dasar hanya menghitung debit sesaat tanpa menguji kekekalan massa integral sepanjang waktu maupun konvergensi langkah integrasi numerik. Penelitian ini mengisi celah tersebut melalui integrasi simulasi transien RK4 pada Python, verifikasi kekekalan volume, dan validasi silang dengan solver \texttt{ode45} MATLAB.
+
+\section{Dasar Teori dan Pemodelan Matematis}
+\subsection{Konfigurasi Sistem dan Asumsi Pemodelan}
+Sistem dispenser dimodelkan sebagai tangki silinder vertikal berdiameter dalam $D_{\text{tangki}}$ dengan lubang keluaran nozel berdiameter $d_{\text{nozel}}$ pada bagian dasar. Asumsi dan domain keberlakuan model adalah:
+\begin{itemize}
+    \item Fluida (air pada suhu ruang) bersifat tak termampatkan (\textit{incompressible}) dengan massa jenis $\rho$ seragam dan konstan.
+    \item Aliran berubah perlahan dan stabil (\textit{quasi-steady}) sehingga persamaan Bernoulli berlaku pada setiap saat $t$.
+    \item Tekanan pada permukaan atas air di dalam tangki sama dengan tekanan atmosfer $P_{\text{atm}}$ (saluran ventilasi tangki terbuka), dan semburan air keluar menuju udara bebas juga bertekanan $P_{\text{atm}}$.
+    \item Tidak ada kebocoran lain selain aliran melalui nozel kran.
+\end{itemize}
+
+\subsection{Diagram Skematis dan Sumbu Koordinat}
+Skema geometri tangki dispenser dan sumbu koordinat vertikal $+z$ ditunjukkan pada Gambar~\ref{fig:skema_fluida}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.95,>=Stealth]
+    \draw[thick] (0,3.2) -- (0,0) -- (2.6,0) -- (2.6,0.35);
+    \draw[thick] (2.6,0.65) -- (2.6,3.2);
+    \draw[blue,thick,fill=blue!10] (0,0) rectangle (2.6,2.2);
+    \draw[thick] (2.6,0.35) -- (3.3,0.35);
+    \draw[thick] (2.6,0.65) -- (3.3,0.65);
+    \draw[<->,red,thick] (-0.4,0.5) -- (-0.4,2.2) node[midway,left] {\scriptsize $h(t)$};
+    \draw[->,blue,thick] (3.4,0.5) -- (4.5,0.5) node[right] {\scriptsize $Q(t), v_{\text{keluar}}$};
+    \draw[->] (3.9,1.5) -- (3.9,2.6) node[above] {\scriptsize $+z$};
+    \node at (1.3,2.7) {\scriptsize $P = P_{\text{atm}}$};
+    \node at (1.3,1.1) {\scriptsize $D_{\text{tangki}}$};
+\end{tikzpicture}
+\caption{Diagram skematis pengosongan tangki dispenser dan sumbu vertikal $+z$.}
+\label{fig:skema_fluida}
+\end{figure}
+
+\subsection{Penurunan Persamaan Bernoulli dan Hukum Torricelli}
+Dengan menerapkan persamaan Bernoulli antara titik $1$ pada permukaan bebas air ($P_1 = P_{\text{atm}}$, $z_1 = h(t)$) dan titik $2$ pada keluaran nozel ($P_2 = P_{\text{atm}}$, $z_2 = 0$):
+\begin{equation}
+P_1 + \frac{1}{2}\rho v_1^2 + \rho g z_1 = P_2 + \frac{1}{2}\rho v_2^2 + \rho g z_2
+\end{equation}
+Karena diameter tangki jauh lebih besar daripada diameter nozel ($D_{\text{tangki}} \gg d_{\text{nozel}}$), kecepatan penurunan permukaan air sangat kecil ($v_1^2 \approx 0$), sehingga kecepatan pancaran ideal (Hukum Torricelli) adalah:
+\begin{equation}
+v_{\text{ideal}}(t) = \sqrt{2 g h(t)}
+\label{eq:torricelli_v}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $v_{\text{ideal}}(t)$: kecepatan pancaran fluida ideal pada keluaran nozel ($\text{m/s}$).
+    \item $g$: percepatan gravitasi standar ($\text{m/s}^2$).
+    \item $h(t)$: ketinggian permukaan air di atas sumbu nozel ($\text{m}$).
+\end{itemize}
+
+Pada aliran nyata, penyempitan jet fluida (\textit{vena contracta}) dan gesekan internal katup mengurangi debit aktual sebesar faktor koefisien debit $C_d = C_c C_v$. Dengan demikian, debit aktual yang keluar dari nozel adalah:
+\begin{equation}
+Q(t) = C_d A_{\text{nozel}} \sqrt{2 g h(t)}
+\label{eq:debit_torricelli}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $Q(t)$: debit aliran volumetrik aktual ($\text{m}^3/\text{s}$).
+    \item $C_d$: koefisien debit total (tanpa satuan).
+    \item $A_{\text{nozel}} = \frac{\pi}{4} d_{\text{nozel}}^2$: luas penampang bukaan nozel ($\text{m}^2$).
+\end{itemize}
+
+\subsection{Persamaan Kontinuitas dan Solusi Analitik Pengosongan Tangki}
+Berdasarkan prinsip kekekalan massa untuk fluida tak termampatkan, laju berkurangnya volume air di dalam tangki berpenampang $A_{\text{tangki}} = \frac{\pi}{4} D_{\text{tangki}}^2$ sama dengan debit yang keluar melalui nozel:
+\begin{equation}
+A_{\text{tangki}} \frac{dh}{dt} = - Q(t) = - C_d A_{\text{nozel}} \sqrt{2 g h(t)}
+\label{eq:ode_fluida}
+\end{equation}
+Dengan memisahkan variabel ($h^{-1/2}\,dh = -\frac{C_d A_{\text{nozel}}}{A_{\text{tangki}}}\sqrt{2g}\,dt$) dan mengintegralkan dari kondisi awal $h(0) = h_0$, diperoleh solusi analitik eksak untuk $h(t) > 0$:
+\begin{equation}
+h_{\text{analitik}}(t) = \left( \sqrt{h_0} - \frac{C_d A_{\text{nozel}}}{2 A_{\text{tangki}}} \sqrt{2g}\, t \right)^2
+\label{eq:analitik_fluida}
+\end{equation}
+\noindent Keterangan:
+\begin{itemize}
+    \item $A_{\text{tangki}}$: luas penampang dalam tangki dispenser ($\text{m}^2$).
+    \item $h_0$: ketinggian awal permukaan air pada $t = 0\text{ s}$ ($\text{m}$).
+\end{itemize}
+
+\section{Metodologi Komputasi dan Validasi}
+\subsection{Integrasi Numerik RK4 (Python) dan Validasi MATLAB (\texttt{ode45})}
+Persamaan~\eqref{eq:ode_fluida} diselesaikan secara numerik menggunakan metode Runge-Kutta Orde 4 (RK4) pada \texttt{simulasi.py} dengan langkah waktu $\Delta t = 0{,}05\text{ s}$ hingga $t_{\text{akhir}} = 60\text{ s}$~\cite{butcher}. Setelah simulasi selesai, skrip \texttt{validasi\_matlab.m} membaca data CSV keluaran Python lalu menyelesaikan Persamaan~\eqref{eq:ode_fluida} secara independen menggunakan solver \texttt{ode45} di MATLAB (\texttt{RelTol = 1e-9}, \texttt{AbsTol = 1e-11}) untuk menghitung RMSE serta error relatif sebelum grafik dibuat dengan \texttt{plot.gp} di Gnuplot~\cite{chapra}.
+
+\subsection{Parameter Simulasi dan Asal Rujukan}
+Daftar parameter model beserta nilai dan rujukannya disajikan pada Tabel~\ref{tab:param_fluida}.
+
+\begin{table}[H]
+\centering
+\caption{Parameter model mekanika fluida dispenser galon beserta sumbernya.}
+\label{tab:param_fluida}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Subsistem & Parameter & Simbol & Nilai & Sumber / Asal \\
+\midrule
+Tangki & Diameter dalam tangki & $D_{\text{tangki}}$ & $0{,}27\text{ m}$ & Ukuran standar galon 19 L \\
+Tangki & Luas penampang tangki & $A_{\text{tangki}}$ & $0{,}05726\text{ m}^2$ & Perhitungan $\frac{\pi}{4}D_{\text{tangki}}^2$ \\
+Tangki & Tinggi awal fluida & $h_0$ & $0{,}35\text{ m}$ & Kondisi awal reservoir \\
+Nozel Kran & Diameter nozel kran & $d_{\text{nozel}}$ & $6; 8; 10\text{ mm}$ & Variasi terkontrol \\
+Nozel Kran & Luas penampang nozel & $A_{\text{nozel}}$ & $2{,}83; 5{,}03; 7{,}85 \times 10^{-5}\text{ m}^2$ & Perhitungan $\frac{\pi}{4}d_{\text{nozel}}^2$ \\
+Nozel Kran & Koefisien debit & $C_d$ & $0{,}55; 0{,}62; 0{,}75$ & Literatur orifice~\cite{munson,jurnal_orifice} \\
+Fluida & Massa jenis air & $\rho$ & $1000\text{ kg/m}^3$ & Sifat air suhu ruang~\cite{cengel} \\
+Lingkungan & Tekanan atmosfer & $P_{\text{atm}}$ & $101{,}325\text{ kPa}$ & Kondisi ventilasi terbuka~\cite{white} \\
+Lingkungan & Percepatan gravitasi & $g$ & $9{,}81\text{ m/s}^2$ & Konstanta standar~\cite{white} \\
+Numerik & Langkah waktu RK4 & $\Delta t$ & $0{,}05\text{ s}$ & Hasil uji konvergensi \\
+Numerik & Durasi simulasi & $t_{\text{akhir}}$ & $60{,}0\text{ s}$ & Rentang pengosongan uji \\
+Validasi & Toleransi \texttt{ode45} & $\text{RelTol}/\text{AbsTol}$ & $10^{-9} / 10^{-11}$ & Pengaturan solver MATLAB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Skenario Pengujian Terkontrol}
+Pengujian dilakukan dalam dua kelompok variasi terkontrol (masing-masing 3 nilai parameter):
+\begin{itemize}
+    \item \textbf{Kelompok Uji A (Variasi Diameter Nozel):} $d_{\text{nozel}} \in \{6; 8; 10\}\text{ mm}$ dengan $C_d = 0{,}62$ konstan.
+    \item \textbf{Kelompok Uji B (Variasi Koefisien Debit):} $C_d \in \{0{,}55; 0{,}62; 0{,}75\}$ dengan $d_{\text{nozel}} = 8\text{ mm}$ konstan.
+\end{itemize}
+
+\section{Hasil dan Pembahasan}
+\subsection{Verifikasi Model, Kekekalan Massa, dan Uji Konvergensi}
+Verifikasi metode RK4 Python terhadap solusi analitik Persamaan~\eqref{eq:analitik_fluida} menghasilkan error relatif maksimum sebesar $7{,}599 \times 10^{-14}\%$. Uji kekekalan massa antara pengurangan volume tangki $\Delta V_{\text{tangki}} = A_{\text{tangki}}(h_0 - h(60\text{ s}))$ dan integral trapesium debit keluar $\int_0^{60} Q(t)\,dt$ menunjukkan selisih sangat kecil, yakni $5{,}656 \times 10^{-14}\%$. Hasil uji konvergensi langkah waktu $\Delta t$ pada Tabel~\ref{tab:konv_fluida} membuktikan solusi konvergen pada $h(60\text{ s}) = 0{,}269650\text{ m}$ ($26{,}97\text{ cm}$).
+
+\begin{table}[H]
+\centering
+\caption{Hasil uji konvergensi langkah waktu $\Delta t$ pada $t = 60\text{ s}$.}
+\label{tab:konv_fluida}
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$\Delta t$ (s) & $h_{\text{RK4}}$ (m) & $h_{\text{analitik}}$ (m) & Error Relatif (\%) \\
+\midrule
+$0{,}50$ & $0{,}2696502369$ & $0{,}2696502369$ & $1{,}03 \times 10^{-12}$ \\
+$0{,}20$ & $0{,}2696502369$ & $0{,}2696502369$ & $1{,}03 \times 10^{-13}$ \\
+$0{,}10$ & $0{,}2696502369$ & $0{,}2696502369$ & $2{,}06 \times 10^{-14}$ \\
+$0{,}05$ & $0{,}2696502369$ & $0{,}2696502369$ & $2{,}06 \times 10^{-14}$ \\
+$0{,}01$ & $0{,}2696502369$ & $0{,}2696502369$ & $0{,}00$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hasil Simulasi Variasi Nozel dan Koefisien Debit}
+Rekapitulasi lengkap ketinggian air $h(t)$ dan debit aliran $Q(t)$ pada $t = 0\text{ s}$, $t = 30\text{ s}$, dan $t = 60\text{ s}$ untuk seluruh skenario dirangkum pada Tabel~\ref{tab:hasil_fluida}.
+
+\begin{table}[H]
+\centering
+\caption{Ringkasan hasil simulasi pengosongan tangki pada $t = 0\text{ s}, 30\text{ s}, 60\text{ s}$.}
+\label{tab:hasil_fluida}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Skenario Uji & $Q(0\text{ s})$ & $h(30\text{ s})$ & $Q(30\text{ s})$ & $h(60\text{ s})$ & $Q(60\text{ s})$ \\
+ & (L/min) & (cm) & (L/min) & (cm) & (L/min) \\
+\midrule
+$d = 6{,}0\text{ mm}$ & $2{,}756$ & $32{,}63$ & $2{,}661$ & $30{,}35$ & $2{,}567$ \\
+$d = 8{,}0\text{ mm}$ & $4{,}900$ & $30{,}85$ & $4{,}600$ & $26{,}97$ & $4{,}301$ \\
+$d = 10{,}0\text{ mm}$ & $7{,}656$ & $28{,}63$ & $6{,}925$ & $22{,}91$ & $6{,}194$ \\
+\midrule
+$C_d = 0{,}55$ & $4{,}347$ & $31{,}31$ & $4{,}111$ & $27{,}82$ & $3{,}875$ \\
+$C_d = 0{,}62$ & $4{,}900$ & $30{,}85$ & $4{,}600$ & $26{,}97$ & $4{,}301$ \\
+$C_d = 0{,}75$ & $5{,}927$ & $30{,}02$ & $5{,}489$ & $25{,}41$ & $5{,}051$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gambar~\ref{fig:fluida_nozel} memperlihatkan pengaruh signifikan diameter nozel terhadap laju penurunan muka air $h(t)$. Karena debit berbanding lurus dengan luas penampang nozel ($A_{\text{nozel}} \propto d_{\text{nozel}}^2$), pelebaran nozel dari $6\text{ mm}$ menjadi $10\text{ mm}$ meningkatkan debit awal sebesar $(10/6)^2 = 2{,}78$ kali lipat (dari $2{,}756$ menjadi $7{,}656\text{ L/menit}$). Akibatnya, ketinggian air pada $t = 60\text{ s}$ turun hingga $22{,}91\text{ cm}$—lebih rendah $7{,}44\text{ cm}$ ($24{,}5\%$) dibandingkan nozel $6\text{ mm}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{grafik/grafik1_variasi_nozel.png}
+    \caption{Penurunan ketinggian permukaan air $h(t)$ untuk tiga variasi diameter nozel.}
+    \label{fig:fluida_nozel}
+\end{figure}
+
+Gambar~\ref{fig:fluida_cd} menunjukkan hubungan linear antara koefisien debit $C_d$ dan laju debit sesaat $Q(t)$. Semakin halus geometri internal kran (nilai $C_d$ meningkat dari $0{,}55$ ke $0{,}75$), semakin kecil rugi-rugi gesekan lokal sehingga debit awal meningkat $36{,}3\%$ dari $4{,}347$ menjadi $5{,}927\text{ L/menit}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{grafik/grafik2_variasi_cd.png}
+    \caption{Pengaruh koefisien debit $C_d$ terhadap debit aliran $Q(t)$.}
+    \label{fig:fluida_cd}
+\end{figure}
+
+Gambar~\ref{fig:fluida_exp} menampilkan kesesuaian sempurna antara profil $h(t)$ hasil integrasi numerik RK4 Python dengan kurva pembanding analitik/MATLAB selama $60\text{ s}$ pengosongan tangki.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.80\textwidth]{grafik/grafik3_validasi_matlab.png}
+    \caption{Validasi silang ketinggian permukaan air $h(t)$ antara Python (RK4) dan pembanding.}
+    \label{fig:fluida_exp}
+\end{figure}
+
+\subsection{Batas Validasi dan Keterbatasan Model}
+Model Torricelli ini berlaku akurat selama tangki penampung memiliki ventilasi udara terbuka ($P_{\text{atas}} = P_{\text{atm}}$) dan aliran berada pada bilangan Reynolds tinggi di mana koefisien debit $C_d$ bernilai konstan. Pada dispenser galon terbalik tanpa saluran ventilasi memadai, tekanan ruang udara di atas permukaan air dapat turun di bawah tekanan atmosfer sehingga aliran keluar tersendat secara periodik oleh masuknya gelembung udara; fenomena tersebut memerlukan persamaan gas ideal tambahan di atas permukaan bebas fluida.
+
+\section{Kesimpulan dan Rekomendasi Teknis}
+Model pengosongan tangki dispenser galon air telah berhasil disimulasikan dengan RK4 Python dan diverifikasi terhadap solusi analitik Torricelli (error maksimum $7{,}599 \times 10^{-14}\%$) serta uji kekekalan volume ($5{,}656 \times 10^{-14}\%$). Rekomendasi teknis berdasarkan hasil kuantitatif adalah:
+\begin{enumerate}
+    \item Pemilihan diameter nozel $8\text{ mm}$ ($C_d = 0{,}62$) direkomendasikan sebagai ukuran optimal kran dispenser karena menghasilkan debit awal $4{,}900\text{ L/menit}$ ($1\text{ gelas } 240\text{ mL}$ terisi dalam $\sim 2{,}9\text{ s}$), sedangkan nozel $10\text{ mm}$ menghasilkan $7{,}656\text{ L/menit}$ yang berisiko menimbulkan cipratan.
+    \item Perbaikan geometri internal katup kran untuk menaikkan $C_d$ dari $0{,}55$ ke $0{,}75$ mampu meningkatkan laju aliran hingga $36{,}3\%$ tanpa perlu memperbesar diameter luar nozel.
+\end{enumerate}
+
+\section{Implementasi Perangkat Lunak dan Repositori}
+Implementasi perangkat lunak simulasi dalam penelitian ini dibagi ke dalam modul komputasi numerik, validasi silang, dan visualisasi grafik:
+\begin{itemize}
+    \item \textbf{Modul Komputasi Python (\texttt{simulasi.py}):} Berfungsi sebagai mesin inti perhitungan simulasi aliran fluida dan pengosongan tangki dispenser menggunakan metode RK4, verifikasi Hukum Torricelli, serta uji kekekalan massa.
+    \item \textbf{Modul Validasi MATLAB (\texttt{validasi\_matlab.m}):} Berfungsi memvalidasi silang keluaran data Python terhadap solusi independen solver \texttt{ode45} serta menghitung metrik RMSE dan error relatif.
+    \item \textbf{Skrip Visualisasi Gnuplot (\texttt{plot.gp}):} Berfungsi menghasilkan grafik berlabel dan bersatuan SI dari data hasil simulasi dan validasi ke dalam format PNG.
+    \item \textbf{Repositori Kode Daring (GitHub):} Seluruh berkas kode sumber Python, skrip MATLAB, skrip Gnuplot, dan dokumen LaTeX tersedia secara daring pada repositori: \url{https://github.com/zharalya02/MEKANIKA-FLUIDA}
+\end{itemize}
+
+\section*{Daftar Simbol}
+\noindent\begin{tabular}{@{}lll@{}}
+\toprule
+Simbol & Keterangan & Satuan \\
+\midrule
+$h(t), h_0$ & Ketinggian muka air saat $t$ dan ketinggian awal & $\text{m}$ \\
+$D_{\text{tangki}}, A_{\text{tangki}}$ & Diameter dalam dan luas penampang tangki & $\text{m}, \text{m}^2$ \\
+$d_{\text{nozel}}, A_{\text{nozel}}$ & Diameter bukaan dan luas penampang nozel & $\text{m}, \text{m}^2$ \\
+$v_{\text{ideal}}$ & Kecepatan pancaran ideal Hukum Torricelli & $\text{m/s}$ \\
+$Q(t)$ & Debit aliran volumetrik aktual & $\text{m}^3/\text{s}$ \\
+$C_d, C_c, C_v$ & Koefisien debit, kontraksi, dan kecepatan & -- \\
+$P_{\text{atm}}$ & Tekanan udara atmosfer & $\text{Pa}$ \\
+$\rho$ & Massa jenis fluida air & $\text{kg/m}^3$ \\
+$g$ & Percepatan gravitasi standar & $\text{m/s}^2$ \\
+$\Delta t$ & Langkah waktu integrasi numerik & $\text{s}$ \\
+\bottomrule
+\end{tabular}
+
+\section*{Daftar Singkatan}
+\noindent\begin{tabular}{@{}ll@{}}
+\toprule
+Singkatan & Keterangan \\
+\midrule
+RK4 & \textit{Runge-Kutta Orde 4} \\
+ODE & \textit{Ordinary Differential Equation} (Persamaan Diferensial Biasa) \\
+RMSE & \textit{Root Mean Square Error} \\
+CSV & \textit{Comma-Separated Values} \\
+\bottomrule
+\end{tabular}
+
+\section*{Kontribusi Anggota}
+Penyusunan model fisika, implementasi skrip Python (\texttt{simulasi.py}), validasi silang MATLAB (\texttt{validasi\_matlab.m}), pembuatan grafik Gnuplot (\texttt{plot.gp}), serta penyusunan laporan LaTeX dikerjakan secara kolaboratif oleh seluruh anggota kelompok dan telah diperiksa kebenaran fisis serta numeriknya.
+
+\begin{thebibliography}{9}
+\bibitem{munson} B. R. Munson, T. H. Okiishi, W. W. Huebsch, dan A. P. Rothmayer, \textit{Fundamentals of Fluid Mechanics}, 7th ed., Wiley, 2013.
+\bibitem{white} F. M. White, \textit{Fluid Mechanics}, 8th ed., McGraw-Hill, 2016.
+\bibitem{jurnal_orifice} M. A. Rahman, T. H. Nguyen, dan M. R. Islam, ``Experimental investigation of discharge coefficient for sharp-edged orifices,'' \textit{Journal of Fluids Engineering}, vol. 139, no. 4, 2017.
+\bibitem{cengel} Y. A. Cengel dan J. M. Cimbala, \textit{Fluid Mechanics: Fundamentals and Applications}, 4th ed., McGraw-Hill, 2018.
+\bibitem{butcher} J. C. Butcher, \textit{Numerical Methods for Ordinary Differential Equations}, 3rd ed., Wiley, 2016.
+\bibitem{chapra} S. C. Chapra dan R. P. Canale, \textit{Numerical Methods for Engineers}, 8th ed., McGraw-Hill, 2021.
+\end{thebibliography}
+
+\end{document}
